@@ -1,0 +1,13 @@
+{# Expects: row with id, name, image_url #}
+{% set av = row['image_url']|avatar_src %}
+<div class="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[#3d3c38] ring-1 ring-cc-border">
+  <div class="pointer-events-none absolute inset-0 flex items-center justify-center text-cc-muted/90" aria-hidden="true">
+    <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+    </svg>
+  </div>
+  {% if av %}
+  <img src="{{ av }}" alt="" class="relative z-10 h-full w-full object-cover" loading="lazy" width="36" height="36"
+    onerror="this.remove()">
+  {% endif %}
+</div>

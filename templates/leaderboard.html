@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Standings · Chess Tournament{% endblock %}
+{% block content %}
+<div class="rounded-xl border border-cc-border bg-cc-panel p-6 shadow-xl overflow-x-auto">
+  <h1 class="text-xl font-bold text-white tracking-tight">Overall standings</h1>
+  <p class="mt-2 text-sm text-cc-muted">
+    Win = <span class="text-cc-green">1</span>, draw = ½, loss = <span class="text-red-400">0</span>. Sort: points, then wins.
+  </p>
+
+  <div class="mt-4 flex flex-wrap gap-4 text-sm">
+    <div class="rounded-lg border border-cc-border bg-cc-bg/80 px-4 py-2">
+      <span class="text-cc-muted">Matches played</span>
+      <span class="ml-2 font-semibold tabular-nums text-white">{{ total_played }}</span>
+      {% if total_scheduled %}
+        <span class="text-cc-muted"> / {{ total_scheduled }} scheduled</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if not rows %}
+    <p class="mt-8 text-cc-muted">
+      No players yet. Check back after the organizer adds the field.
+    </p>
+  {% elif not round_cols %}
+    <p class="mt-8 text-cc-muted">
+      No schedule has been generated yet.
+    </p>
+    <table class="mt-6 w-full max-w-xl border-collapse text-sm border border-cc-border rounded-lg overflow-hidden">
+      <thead>
+        <tr class="bg-cc-bg text-cc-muted">
+          <th class="py-2 pl-3 text-left font-semibold">#</th>
+          <th class="py-2 text-left font-semibold">Player</th>
+          <th class="py-2 pr-3 text-right font-semibold text-cc-green">Pts</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr class="border-t border-cc-border">
+            <td class="py-2 pl-3 text-cc-muted">{{ row.rank }}</td>
+            <td class="py-2">
+              <div class="flex items-center gap-3">
+                {% include 'partials/player_avatar.html' %}
+                <span class="min-w-0">
+                  <span class="font-medium text-white">{{ row.name }}</span>
+                  <span class="text-sm font-normal tabular-nums text-cc-muted/80"> ({{ row.rating }})</span>
+                </span>
+              </div>
+            </td>
+            <td class="py-2 pr-3 text-right tabular-nums">{{ row.points|chess_pts }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+  <div class="mt-6 overflow-x-auto rounded-lg border border-cc-border">
+    <table class="w-full min-w-[640px] border-collapse text-left text-sm">
+      <thead>
+        <tr class="border-b border-cc-border bg-cc-bg/90 text-cc-muted">
+          <th class="py-3 pl-3 pr-2 font-semibold">#</th>
+          <th class="py-3 pr-4 font-semibold min-w-[200px]">Player</th>
+          {% for r in round_cols %}
+            <th class="py-3 px-2 text-center font-semibold tabular-nums w-12">{{ r }}</th>
+          {% endfor %}
+          <th class="py-3 px-3 text-right font-semibold text-cc-green">Pts</th>
+          <th class="py-3 px-2 text-right font-semibold">W</th>
+          <th class="py-3 px-2 text-right font-semibold">D</th>
+          <th class="py-3 pr-3 text-right font-semibold">L</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          {% set cell_row = crosstable[row.id] %}
+          <tr class="border-b border-cc-border/60 transition-colors
+            {% if row.rank == 1 %}bg-white/[0.06]{% else %}hover:bg-white/[0.03]{% endif %}">
+            <td class="py-2.5 pl-3 pr-2 tabular-nums text-cc-muted">{{ row.rank }}</td>
+            <td class="py-2.5 pr-4">
+              <div class="flex items-center gap-3 min-w-0">
+                {% include 'partials/player_avatar.html' %}
+                <span class="min-w-0 truncate">
+                  <span class="font-medium text-white">{{ row.name }}</span><span class="text-sm font-normal tabular-nums text-cc-muted/80"> ({{ row.rating }})</span>
+                </span>
+              </div>
+            </td>
+            {% for r in round_cols %}
+              {% set c = cell_row[r] %}
+              <td class="py-2.5 px-2 text-center">
+                {% if is_admin and c.pending and c.match_id %}
+                  <a href="{{ url_for('match_result', match_id=c.match_id) }}"
+                    class="inline-flex min-w-[1.75rem] justify-center rounded tabular-nums text-cc-muted hover:bg-cc-green/20 hover:text-cc-green"
+                    title="{{ c.title }}">{{ c.text }}</a>
+                {% else %}
+                  <span class="inline-flex min-w-[1.75rem] justify-center tabular-nums
+                    {% if c.win %}text-cc-green font-semibold
+                    {% elif c.loss %}text-red-400 font-medium
+                    {% elif c.draw %}text-white/90
+                    {% elif c.bye %}text-cc-muted/50 text-xs
+                    {% elif c.pending %}text-cc-muted/70
+                    {% endif %}"
+                    title="{% if c.title %}{{ c.title }}{% endif %}">{{ c.text }}</span>
+                {% endif %}
+              </td>
+            {% endfor %}
+            <td class="py-2.5 px-3 text-right font-semibold tabular-nums text-cc-green">{{ row.points|chess_pts }}</td>
+            <td class="py-2.5 px-2 text-right tabular-nums text-cc-muted">{{ row.wins }}</td>
+            <td class="py-2.5 px-2 text-right tabular-nums text-cc-muted">{{ row.draws }}</td>
+            <td class="py-2.5 pr-3 text-right tabular-nums text-cc-muted">{{ row.losses }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

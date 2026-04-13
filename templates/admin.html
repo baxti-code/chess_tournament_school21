@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Admin · Chess Tournament{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-4xl space-y-8">
+  <div class="rounded-xl border border-cc-border bg-cc-panel p-8 shadow-xl">
+    <h1 class="text-2xl font-bold text-white tracking-tight">Admin panel</h1>
+    <p class="mt-2 text-sm text-cc-muted">Manage players, generate the round-robin, and reset data when starting over.</p>
+
+    <dl class="mt-6 flex flex-wrap gap-6 border-t border-cc-border pt-6 text-sm">
+      <div>
+        <dt class="text-cc-muted">Players</dt>
+        <dd class="text-xl font-semibold tabular-nums text-white">{{ n_players }}</dd>
+      </div>
+      <div>
+        <dt class="text-cc-muted">Scheduled games</dt>
+        <dd class="text-xl font-semibold tabular-nums text-white">{{ n_matches }}</dd>
+      </div>
+    </dl>
+
+    <p class="mt-6 text-sm">
+      <a href="{{ url_for('add_player') }}" class="font-medium text-cc-green hover:underline">+ Add player</a>
+      <span class="text-cc-muted">{% if schedule_active %}(disabled while a schedule exists — clear or reset first){% else %}(before generating the tournament){% endif %}</span>
+    </p>
+  </div>
+
+  <div class="rounded-xl border border-cc-border bg-cc-panel p-6 shadow-xl sm:p-8">
+    <h2 class="text-sm font-semibold uppercase tracking-wider text-cc-green">Players</h2>
+    {% if not players %}
+      <p class="mt-4 text-sm text-cc-muted">No players yet. Use “Add player” above.</p>
+    {% else %}
+    <div class="mt-4 overflow-x-auto rounded-lg border border-cc-border">
+      <table class="w-full min-w-[640px] border-collapse text-left text-sm">
+        <thead>
+          <tr class="border-b border-cc-border bg-cc-bg/90 text-cc-muted">
+            <th class="py-3 pl-4 pr-2 font-semibold w-14">#</th>
+            <th class="py-3 pr-3 font-semibold w-14"></th>
+            <th class="py-3 pr-4 font-semibold">Name</th>
+            <th class="py-3 pr-4 font-semibold tabular-nums w-24">Elo</th>
+            <th class="py-3 pr-4 font-semibold hidden md:table-cell">Photo URL</th>
+            <th class="py-3 pr-4 font-semibold text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in players %}
+          <tr class="border-b border-cc-border/70 hover:bg-white/[0.03]">
+            <td class="py-3 pl-4 pr-2 tabular-nums text-cc-muted">{{ loop.index }}</td>
+            <td class="py-3 pr-3">
+              {% set row = p %}
+              {% include 'partials/player_avatar.html' %}
+            </td>
+            <td class="py-3 pr-4 font-medium text-white">{{ p.name }}</td>
+            <td class="py-3 pr-4 tabular-nums text-cc-muted">{{ p.rating }}</td>
+            <td class="py-3 pr-4 text-cc-muted text-xs font-mono max-w-[200px] truncate hidden md:table-cell" title="{{ p.image_url or '' }}">
+              {% if p.image_url %}{{ p.image_url }}{% else %}<span class="text-cc-muted/50">—</span>{% endif %}
+            </td>
+            <td class="py-3 pr-4 text-right whitespace-nowrap">
+              <a href="{{ url_for('edit_player', player_id=p.id) }}" class="inline-flex items-center gap-1 rounded px-2 py-1 text-cc-green hover:bg-cc-green/10 hover:underline text-xs font-medium sm:text-sm">
+                <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                Edit
+              </a>
+              <form method="post" action="{{ url_for('delete_player', player_id=p.id) }}" class="inline align-middle ml-2"
+                onsubmit="return confirm('Remove ' + {{ p.name|tojson }} + ' from the list? This cannot be undone.');">
+                <button type="submit" {% if schedule_active %}disabled title="Clear the schedule or use Reset all data first"{% endif %}
+                  class="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium sm:text-sm text-red-400 hover:bg-red-950/40 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent">
+                  <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                  Delete
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if schedule_active %}
+    <p class="mt-3 text-xs text-cc-muted">Deleting players is disabled while a schedule exists — it would break pairings. Clear the schedule (keeps players) or use <strong class="text-cc-muted">Reset all data</strong> below.</p>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  <div class="rounded-xl border border-cc-border bg-cc-panel p-8 shadow-xl space-y-6">
+    <h2 class="text-sm font-semibold uppercase tracking-wider text-cc-green">Tournament schedule</h2>
+
+    {% if n_matches == 0 %}
+      {% if n_players >= 2 %}
+      <form method="post" action="{{ url_for('generate_tournament') }}"
+        onsubmit="return confirm('Generate a full round-robin schedule for all {{ n_players }} players?');">
+        <button type="submit" class="rounded-lg bg-cc-green px-5 py-2.5 text-sm font-semibold text-cc-bg hover:bg-cc-green-dim">
+          Generate tournament
+        </button>
+        <p class="mt-2 text-xs text-cc-muted">{{ n_players }} players → {{ n_players - 1 if n_players % 2 == 0 else n_players }} rounds (everyone plays everyone once).</p>
+      </form>
+      {% else %}
+      <p class="text-sm text-cc-muted">Add at least two players first, then generate the tournament.</p>
+      {% endif %}
+    {% else %}
+      <p class="text-sm text-cc-muted">A schedule is active. Clear it only if you need to remove pairings but keep players.</p>
+      <form method="post" action="{{ url_for('clear_tournament') }}"
+        onsubmit="return confirm('Delete ALL scheduled matches and results? Players stay in the list.');">
+        <button type="submit" class="rounded-lg border border-red-900/50 bg-red-950/30 px-4 py-2 text-sm font-medium text-red-300 hover:bg-red-950/50">
+          Clear schedule
+        </button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="rounded-xl border border-red-900/30 bg-red-950/10 p-8 shadow-xl">
+    <h2 class="text-sm font-semibold uppercase tracking-wider text-red-400/90">Danger zone</h2>
+    <p class="mt-2 text-sm text-cc-muted">Remove every player and every match. Use this to start a completely new tournament.</p>
+    <form method="post" action="{{ url_for('reset_all_data') }}" class="mt-4"
+      onsubmit="return confirm('Delete ALL players and ALL matches? This cannot be undone.');">
+      <button type="submit" class="rounded-lg border border-red-800 bg-red-950/50 px-4 py-2.5 text-sm font-semibold text-red-200 hover:bg-red-950/80">
+        Reset all data
+      </button>
+    </form>
+  </div>
+
+  <p class="text-center text-xs text-cc-muted">
+    <a href="{{ url_for('home') }}" class="hover:text-cc-green">← Back to home</a>
+  </p>
+</div>
+{% endblock %}
